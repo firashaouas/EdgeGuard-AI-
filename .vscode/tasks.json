@@ -1,0 +1,41 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "EdgeGuard : compiler ESP32 Wokwi",
+      "type": "process",
+      "command": "python",
+      "args": ["-m", "platformio", "run", "-e", "wokwi"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/.edgeguard_tools",
+          "PLATFORMIO_CORE_DIR": "${workspaceFolder}/.edgeguard_build/platformio"
+        }
+      },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "EdgeGuard : démarrer le broker MQTT local",
+      "type": "process",
+      "command": "python",
+      "args": ["-m", "amqtt.scripts.broker_script", "-c", "mqtt-broker.yml"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {"PYTHONPATH": "${workspaceFolder}/.edgeguard_broker"}
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "EdgeGuard : démarrer patrouille 3D et MQTT",
+      "type": "process",
+      "command": "python",
+      "args": ["edgeguard_3d.py", "--esp", "rfc2217://127.0.0.1:4000", "--mqtt-host", "127.0.0.1"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {"PYTHONPATH": "${workspaceFolder}/.edgeguard_tools"}
+      },
+      "problemMatcher": []
+    }
+  ]
+}

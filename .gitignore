@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# EdgeGuard local build and runtime files
+.pio/
+.edgeguard_*/
+*.vcd
+*.sqlite
+*.zip
+*.pt
+test_results.txt

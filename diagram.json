@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "author": "EdgeGuard",
+  "editor": "wokwi",
+  "parts": [
+    {"type":"wokwi-esp32-devkit-v1","id":"esp","top":0,"left":0,"attrs":{}},
+    {"type":"board-ssd1306","id":"screen","top":-150,"left":245,"attrs":{"i2cAddress":"0x3c"}},
+    {"type":"wokwi-hc-sr04","id":"range","top":15,"left":270,"attrs":{"distance":"100"}},
+    {"type":"wokwi-logic-analyzer","id":"driver","top":195,"left":245,"attrs":{"channelNames":"ENA,IN1,IN2,ENB,IN3,IN4,TRIG,ECHO"}},
+    {"type":"wokwi-slide-switch","id":"enable","top":-120,"left":-80,"attrs":{}}
+  ],
+  "connections": [
+    ["esp:TX0","$serialMonitor:RX","",[]],
+    ["esp:RX0","$serialMonitor:TX","",[]],
+    ["esp:3V3","screen:VCC","red",[]],
+    ["esp:GND.1","screen:GND","black",[]],
+    ["esp:D21","screen:SDA","green",[]],
+    ["esp:D22","screen:SCL","blue",[]],
+    ["esp:VIN","range:VCC","red",[]],
+    ["esp:GND.1","range:GND","black",[]],
+    ["esp:TX2","range:TRIG","green",[]],
+    ["esp:RX2","range:ECHO","blue",[]],
+    ["esp:GND.1","enable:1","black",[]],
+    ["esp:D13","enable:2","orange",[]],
+    ["esp:GND.1","driver:GND","black",[]],
+    ["esp:D25","driver:D0","orange",[]],
+    ["esp:D26","driver:D1","green",[]],
+    ["esp:D27","driver:D2","green",[]],
+    ["esp:D14","driver:D3","orange",[]],
+    ["esp:D32","driver:D4","blue",[]],
+    ["esp:D33","driver:D5","blue",[]],
+    ["esp:TX2","driver:D6","green",[]],
+    ["esp:RX2","driver:D7","blue",[]]
+  ],
+  "dependencies": {}
+}
