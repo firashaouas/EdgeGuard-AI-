@@ -3,6 +3,7 @@
 import argparse
 import ast
 import math
+from collections import deque
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -25,6 +26,7 @@ PATROL_SPEED = .42
 TURN_SPEED = 1.6
 STOCK_IGNITION_DELAY = .85
 CONTINUE_BOX = (2 * WIDTH - 146, HEIGHT + 28, 2 * WIDTH - 10, HEIGHT + 62)
+SOURCE_BOX = (WIDTH - 185, 2, WIDTH - 10, 21)
 SCAN_BOX = (2 * WIDTH - 170, 2, 2 * WIDTH - 10, 21)
 CAMERA_SCAN_ANGLE = math.radians(45)
 CAMERA_SCAN_PERIOD = 6.0
@@ -52,7 +54,10 @@ class FireDetector:
 
     def detect(self, frame):
         tensor, ratio, pad = preprocess(frame)
-        output = self.session.run(None, {self.input_name: tensor})[0]
+        inputs = {self.input_name: tensor}
+        start = perf_counter()
+        output = self.session.run(None, inputs)[0]
+        self.inference_ms = (perf_counter() - start) * 1000
         return postprocess(
             output, frame.shape[:2], ratio, pad, len(self.names), self.confidence, IOU_THRESHOLD
         )
@@ -119,6 +124,38 @@ def write_cutout(path, mask, width, height):
             lines.append(f"f {face[0]} {face[1]} {face[2]}\nf {face[0]} {face[2]} {face[3]}\n")
             index += 4
     path.write_text("".join(lines), encoding="ascii")
+
+
+class PersistentDetections:
+    """Confirm each region independently across consecutive camera frames."""
+
+    def __init__(self, seconds=0.5):
+        self.seconds = seconds
+        self.tracks = []
+
+    @staticmethod
+    def overlap(a, b):
+        x1, y1, x2, y2 = map(float, a)
+        u1, v1, u2, v2 = map(float, b)
+        common = max(0, min(x2, u2) - max(x1, u1)) * max(0, min(y2, v2) - max(y1, v1))
+        union = (x2 - x1) * (y2 - y1) + (u2 - u1) * (v2 - v1) - common
+        return common / union if union > 0 else 0.
+
+    def update(self, detections, now):
+        current, confirmed = [], []
+        for detection in sorted(detections, key=lambda item: item[2], reverse=True):
+            box, label, score = detection
+            iou, index = max(
+                ((self.overlap(box, previous), i)
+                 for i, (previous, kind, _) in enumerate(self.tracks) if kind == label),
+                default=(0., -1)
+            )
+            since = self.tracks.pop(index)[2] if iou >= .2 else now
+            current.append((box, label, since))
+            if now - since >= self.seconds:
+                confirmed.append(detection)
+        self.tracks = current
+        return confirmed
 
 
 class DetectionAlert:
@@ -590,6 +627,16 @@ class Factory:
         return image
 
 
+def fit_preview(frame):
+    h, w = frame.shape[:2]
+    scale = min(WIDTH / w, HEIGHT / h)
+    w, h = round(w * scale), round(h * scale)
+    x, y = (WIDTH - w) // 2, (HEIGHT - h) // 2
+    preview = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
+    preview[y:y+h, x:x+w] = cv2.resize(frame, (w, h))
+    return preview
+
+
 def run_demo(args, detector):
     try:
         import pybullet as p
@@ -602,6 +649,9 @@ def run_demo(args, detector):
     pygame = None
     link = None
     telemetry = None
+    webcam = None
+    use_pc = args.webcam is not None
+    source_error = False
     try:
         telemetry = Telemetry(args.mqtt_host, args.mqtt_port, "sim")
         link = EspLink(args.esp) if args.esp else None
@@ -609,10 +659,12 @@ def run_demo(args, detector):
             import pygame
 
             pygame.display.init()
-            window = pygame.display.set_mode((2 * WIDTH, HEIGHT + 70))
+            window = pygame.display.set_mode((2 * WIDTH, HEIGHT + 95))
             pygame.display.set_caption("EdgeGuard 3D")
             x1, y1, x2, y2 = CONTINUE_BOX
             continue_button = pygame.Rect(x1, y1, x2 - x1, y2 - y1)
+            x1, y1, x2, y2 = SOURCE_BOX
+            source_button = pygame.Rect(x1, y1, x2 - x1, y2 - y1)
             x1, y1, x2, y2 = SCAN_BOX
             scan_button = pygame.Rect(x1, y1, x2 - x1, y2 - y1)
         renderer = p.ER_BULLET_HARDWARE_OPENGL if args.renderer == "opengl" else p.ER_TINY_RENDERER
@@ -621,11 +673,15 @@ def run_demo(args, detector):
             auto = True
             external_camera = "overview"
             alert = DetectionAlert()
+            persistence = PersistentDetections()
             initial_position, _ = factory.pose()
             iterations = 0
             last_tick = perf_counter()
             next_scene_render = 0.0
-            stock_pending = args.stock_at > 0 and not (args.fire_at or args.smoke_at)
+            samples = deque(maxlen=30)
+            ticks = deque(maxlen=31)
+            source_frames = 0
+            stock_pending = not use_pc and args.stock_at > 0 and not (args.fire_at or args.smoke_at)
             patrol_started_at = None
             scan_started_at = None
             print(f"YOLO sur {detector.device} | Rendu {args.renderer}", flush=True)
@@ -645,13 +701,45 @@ def run_demo(args, detector):
                 if scan_started_at is not None:
                     phase = math.tau * (perf_counter() - scan_started_at) / CAMERA_SCAN_PERIOD
                     camera_yaw = CAMERA_SCAN_ANGLE * math.sin(phase)
-                camera = factory.render("onboard", camera_yaw)
+                if use_pc:
+                    if webcam is None:
+                        webcam = cv2.VideoCapture(args.webcam or 0)
+                        webcam.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                    ok, camera = webcam.read()
+                    if not ok or camera is None or not camera.size:
+                        webcam.release()
+                        webcam = None
+                        use_pc = False
+                        source_error = True
+                        persistence = PersistentDetections()
+                        samples.clear()
+                        ticks.clear()
+                        source_frames = 0
+                        print("Webcam indisponible. Retour a la camera 3D.", flush=True)
+                        if args.frames:
+                            raise RuntimeError("Webcam indisponible")
+                if not use_pc:
+                    camera = factory.render("onboard", camera_yaw)
                 started = perf_counter()
                 detections = detector.detect(camera)
                 elapsed_ms = (perf_counter() - started) * 1000
+                detections = persistence.update(detections, started)
+                source_frames += 1
+                ticks.append(perf_counter())
+                if source_frames > 3:
+                    samples.append((detector.inference_ms, elapsed_ms))
+                fps = (len(ticks) - 1) / max(1e-6, ticks[-1] - ticks[0])
+                source = "WEBCAM PC" if use_pc else "CAMERA 3D"
+                if samples:
+                    inference, total = np.mean(samples, axis=0)
+                    p95 = np.percentile([pair[0] for pair in samples], 95)
+                    stats = (f"Inference {inference:.1f} ms   |   P95 {p95:.1f} ms   |   "
+                             f"Detection totale {total:.1f} ms   |   {fps:.1f} FPS   |   {len(samples)} images")
+                else:
+                    stats = "Initialisation YOLO..."
                 if alert.update(detections, perf_counter()):
                     detected = [(detector.names[i], round(s, 3)) for _, i, s in detections]
-                    print("Alerte locale :", detected, flush=True)
+                    print("Alerte locale", source, detected, flush=True)
                     telemetry.alert(detected)
                 distance = factory.front_distance()
                 reply = link.read() if link else (0, 0, round(100 * distance), "LOCAL")
@@ -676,17 +764,23 @@ def run_demo(args, detector):
                 if now >= next_scene_render or iterations + 1 in (args.fire_at, args.smoke_at):
                     scene = factory.render(external_camera, camera_yaw)
                     next_scene_render = now + .12
-                display = np.full((HEIGHT + 70, 2 * WIDTH, 3), (24, 20, 16), dtype=np.uint8)
+                display = np.full((HEIGHT + 95, 2 * WIDTH, 3), (24, 20, 16), dtype=np.uint8)
                 display[23:HEIGHT + 23, :WIDTH] = scene
-                display[23:HEIGHT + 23, WIDTH:] = camera
+                display[23:HEIGHT + 23, WIDTH:] = fit_preview(camera) if use_pc else camera
                 title = "VUE HAUTE  /  SUIVI DU ROBOT" if external_camera == "follow" else "USINE 3D  /  VUE GENERALE"
                 caption(display, title, (10, 17))
-                caption(display, f"CAMERA ROBOT  /  YOLO {detector.device}  /  {elapsed_ms:.0f} ms",
-                        (WIDTH + 10, 17))
-                x1, y1, x2, y2 = SCAN_BOX
+                caption(display, f"{source}  /  YOLO {detector.device}", (WIDTH + 10, 17))
+                caption(display, stats, (10, HEIGHT + 86), (175, 225, 190))
+                if source_error:
+                    caption(display, "Webcam indisponible - C pour reessayer", (870, HEIGHT + 86), (80, 140, 255))
+                x1, y1, x2, y2 = SOURCE_BOX
+                cv2.rectangle(display, (x1, y1), (x2, y2), (110, 78, 36), cv2.FILLED)
+                caption(display, "C : CAMERA 3D" if use_pc else "C : WEBCAM PC", (x1 + 14, 16))
                 scanning = scan_started_at is not None
-                cv2.rectangle(display, (x1, y1), (x2, y2), (67, 114, 56) if scanning else (71, 57, 43), cv2.FILLED)
-                caption(display, "RECENTRER" if scanning else "BALAYER LA CAMERA", (x1 + 8, 16))
+                if not use_pc:
+                    x1, y1, x2, y2 = SCAN_BOX
+                    cv2.rectangle(display, (x1, y1), (x2, y2), (67, 114, 56) if scanning else (71, 57, 43), cv2.FILLED)
+                    caption(display, "RECENTRER" if scanning else "BALAYER LA CAMERA", (x1 + 8, 16))
                 caption(display, "G incident au rayon   F feu   S fumee   V changer de vue", (10, HEIGHT + 41))
                 clock = "NUIT" if factory.night else "JOUR"
                 remaining = max(0., args.night_after - factory.sim_time)
@@ -707,6 +801,7 @@ def run_demo(args, detector):
 
                 iterations += 1
                 if args.frames and iterations >= args.frames:
+                    print(source, stats, flush=True)
                     if args.output and not cv2.imwrite(str(args.output), display):
                         raise RuntimeError(f"Impossible d'enregistrer {args.output}.")
                     position, _ = factory.pose()
@@ -716,13 +811,31 @@ def run_demo(args, detector):
                 forward, turn, steps = False, 0, 16
                 if pygame is not None:
                     rgb = cv2.cvtColor(display, cv2.COLOR_BGR2RGB)
-                    window.blit(pygame.image.frombuffer(rgb, (2 * WIDTH, HEIGHT + 70), "RGB"), (0, 0))
+                    window.blit(pygame.image.frombuffer(rgb, (2 * WIDTH, HEIGHT + 95), "RGB"), (0, 0))
                     pygame.display.flip()
                     for event in pygame.event.get():
                         if event.type == pygame.QUIT:
                             return
-                        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                            if scan_button.collidepoint(event.pos):
+                        click = event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
+                        if ((click and source_button.collidepoint(event.pos))
+                                or (event.type == pygame.KEYDOWN and event.key == pygame.K_c)):
+                            if webcam is not None:
+                                webcam.release()
+                                webcam = None
+                            use_pc = not use_pc
+                            source_error = False
+                            scan_started_at = None
+                            stock_pending = False
+                            alert.acknowledged = False
+                            persistence = PersistentDetections()
+                            samples.clear()
+                            ticks.clear()
+                            source_frames = 0
+                            if link:
+                                link.submit(factory.night, True, -1, 0, 0)
+                            continue
+                        if click:
+                            if not use_pc and scan_button.collidepoint(event.pos):
                                 scan_started_at = None if scanning else perf_counter()
                                 next_scene_render = 0.
                             elif continue_button.collidepoint(event.pos):
@@ -761,6 +874,8 @@ def run_demo(args, detector):
                     now = perf_counter()
                     steps = max(1, min(48, round((now - last_tick) / STEP)))
                     last_tick = now
+                if use_pc and webcam is None:
+                    continue
                 if not auto or turn:
                     factory.target_yaw = None
                 if alert.active or not factory.night:
@@ -781,6 +896,8 @@ def run_demo(args, detector):
                     patrol_started_at = factory.sim_time
                 factory.move(speed, turn, steps)
     finally:
+        if webcam is not None:
+            webcam.release()
         if link:
             link.close()
         if telemetry:
@@ -792,9 +909,11 @@ def run_demo(args, detector):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--webcam", nargs="?", type=int, const=0, metavar="INDEX",
+                        help="Utiliser la webcam PC pour YOLO (0 par defaut, touche C pour basculer)")
     parser.add_argument("--fire-photo", type=Path, help="Texture PNG/JPEG optionnelle pour le feu")
     parser.add_argument("--image", type=Path, help="Vérifie YOLO sur une image, sans PyBullet")
-    parser.add_argument("--conf", type=float, default=.45)
+    parser.add_argument("--conf", type=float, default=.55, help="Seuil de confiance YOLO (0.55 par defaut)")
     parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto",
                         help="Accélérateur YOLO. Auto privilégie CUDA.")
     parser.add_argument("--renderer", choices=("tiny", "opengl"), default="tiny",
@@ -814,6 +933,8 @@ def main():
     parser.add_argument("--frames", type=int, default=0, help="Nombre d'images en mode sans fenêtre")
     parser.add_argument("--output", type=Path, help="Capture du dernier rendu en mode --frames")
     args = parser.parse_args()
+    if args.webcam is not None and (args.webcam < 0 or args.image):
+        parser.error("--webcam exige un index positif ou nul et exclut --image")
     if args.night_after is None:
         args.night_after = 3. if args.esp else 0.
     if not 0 < args.conf < 1 or min(args.frames, args.fire_at, args.smoke_at) < 0:
