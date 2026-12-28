@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-560 -430 1080 930" font-family="Arial, sans-serif" font-size="20" text-anchor="middle">
+  <title>Vue de dessus cotée du modèle EdgeGuard (mm)</title>
+  <defs><marker id="f" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f4e79"/></marker></defs>
+  <rect x="-560" y="-430" width="1080" height="930" fill="#fff"/>
+  <circle r="340" fill="#f3f7fb" stroke="#1f4e79" stroke-width="2" stroke-dasharray="12 8"/>
+  <g fill="#30363c"><rect x="30" y="-227.5" width="200" height="55"/><rect x="-230" y="-227.5" width="200" height="55"/><rect x="30" y="172.5" width="200" height="55"/><rect x="-230" y="172.5" width="200" height="55"/></g>
+  <rect x="-230" y="-180" width="460" height="360" fill="#d8dce0" stroke="#555" stroke-width="2"/>
+  <rect x="-205" y="-155" width="410" height="310" fill="#e6cfae" stroke="#8a6a40" stroke-width="2"/>
+  <g stroke="#333" stroke-width="1.5">
+    <rect x="-183" y="-95" width="136" height="190" fill="#a9d18e"/>
+    <rect x="-7" y="-125" width="104" height="104" fill="#f0a3a8"/>
+    <rect x="-9" y="21" width="108" height="88" fill="#9fd8bd"/>
+    <rect x="-109" y="96" width="64" height="36" fill="#9cc9ea"/>
+    <rect x="150" y="-65" width="80" height="130" fill="#b9c6d0"/>
+    <rect x="229" y="-68" width="12" height="44" fill="#fff"/><rect x="229" y="24" width="12" height="44" fill="#fff"/>
+  </g>
+  <g fill="#111"><text x="-115" y="7">Batterie</text><text x="45" y="-66">L298N</text><text x="45" y="72">Pi</text><text x="-77" y="120" font-size="16">OLED</text><text x="190" y="6" font-size="18">Caméra</text></g>
+  <path d="M-14 0H14M0-14V14" stroke="#c00000" stroke-width="3"/>
+  <text x="290" y="-42" font-size="16">HC-SR04</text>
+  <path d="M365 0H470" stroke="#c00000" stroke-width="5"/><path d="M462-12L490 0L462 12z" fill="#c00000"/><text x="425" y="-18" fill="#c00000">AVANT</text>
+  <g stroke="#1f4e79" stroke-width="1.2" fill="none">
+    <path d="M-235-200H-400M-235 200H-400M-235-227.5H-480M-235 227.5H-480M-130 232V385M130 232V385M-340 5V460M340 5V460" stroke-dasharray="4 4"/>
+    <g stroke-width="2" marker-start="url(#f)" marker-end="url(#f)"><path d="M-390-200V200"/><path d="M-470-227.5V227.5"/><path d="M-130 375H130"/><path d="M-340 450H340"/></g>
+  </g>
+  <g fill="#1f4e79" font-weight="bold"><text transform="translate(-400 0) rotate(-90)">voie 400</text><text transform="translate(-480 0) rotate(-90)">hors tout 455,5</text><text y="366">entraxe avant-arrière 260</text><text y="441">enveloppe de manœuvre Ø 680</text></g>
+  <text y="-385" font-size="26" font-weight="bold">EdgeGuard · modèle PyBullet, vue de dessus (mm)</text>
+  <text y="485" font-size="16" fill="#555">Dimensions de la simulation. Prototype à mesurer. Croix rouge : centre du robot.</text>
+</svg>

@@ -1,0 +1,10 @@
+composant,quantite,masse_unitaire_g,x_avant_mm,y_gauche_mm,z_sol_mm,statut
+Chassis et plateau,1,A peser,A mesurer,A mesurer,A mesurer,En attente de mesures
+Moteur avec roue,2,A peser,A mesurer,A mesurer,A mesurer,En attente de mesures
+Appui libre (envisage),1,A peser,A mesurer,A mesurer,A mesurer,A confirmer
+Batterie,1,A peser,A mesurer,A mesurer,A mesurer,En attente de reference
+Raspberry Pi 4,1,A peser,A mesurer,A mesurer,A mesurer,En attente de mesures
+ESP32,1,A peser,A mesurer,A mesurer,A mesurer,En attente de mesures
+Carte moteur L298N,1,A peser,A mesurer,A mesurer,A mesurer,En attente de mesures
+Camera et support pivotant,1,A peser,A mesurer,A mesurer,A mesurer,En attente de mesures
+Servomoteur de camera (envisage),1,A peser,A mesurer,A mesurer,A mesurer,Optionnel - a confirmer

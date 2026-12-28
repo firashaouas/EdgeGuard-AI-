@@ -1,0 +1,14 @@
+element,x_avant_mm,y_gauche_mm,longueur_x_mm,largeur_y_mm,hauteur_z_mm,source,mesure_prototype
+Corps de collision,0,0,460,360,240,Factory.__init__,A mesurer
+Plateau,0,0,410,310,16,build_robot_details,A mesurer
+Roue avant gauche,130,200,200,55,200,build_robot_details,A mesurer
+Roue avant droite,130,-200,200,55,200,build_robot_details,A mesurer
+Roue arriere gauche,-130,200,200,55,200,build_robot_details,A mesurer
+Roue arriere droite,-130,-200,200,55,200,build_robot_details,A mesurer
+Bloc batterie,-115,0,136,190,32,build_robot_details,A mesurer
+Carte moteur L298N,45,73,104,104,24,build_robot_details,A mesurer
+Raspberry Pi,45,-65,108,88,30,build_robot_details,A mesurer
+Ecran OLED,-77,-114,64,36,20,build_robot_details,A mesurer
+Boitier camera,190,0,80,130,90,build_robot_details et render,A mesurer
+Capteur HC-SR04 oeil gauche,235,46,12,44,44,build_robot_details,A mesurer
+Capteur HC-SR04 oeil droit,235,-46,12,44,44,build_robot_details,A mesurer
