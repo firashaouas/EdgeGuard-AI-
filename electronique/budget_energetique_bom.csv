@@ -1,0 +1,7 @@
+sous_ensemble,quantite,reference_composant,tension_v,courant_moyen_a,courant_crete_a,puissance_moyenne_w,prix_unitaire_date,statut
+Raspberry Pi 4 et camera CSI,1,A definir,A mesurer,A mesurer,A mesurer,A calculer,A chiffrer,En attente de mesures
+ESP32 + OLED SSD1306 + HC-SR04,1,A definir,A mesurer,A mesurer,A mesurer,A calculer,A chiffrer,En attente de mesures
+Carte de commande moteur (L298N),1,A definir,A mesurer,A mesurer,A mesurer,A calculer,A chiffrer,En attente de mesures
+Moteurs DC,2,A definir,A mesurer,A mesurer,A mesurer,A calculer,A chiffrer,En attente de mesures
+Servomoteur de camera (envisage),1,A definir,A mesurer,A mesurer,A mesurer,A calculer,A chiffrer,Optionnel - a confirmer
+Batterie + conversion + protections,1,A definir,A definir,A definir,Limite a definir,Rendement a definir,A chiffrer,En attente de references

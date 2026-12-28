@@ -1,0 +1,17 @@
+fonction,gpio_esp32,repere_carte,direction_esp32,destination_wokwi,canal_analyseur,notes
+Vitesse moteur gauche (PWM),25,D25,Sortie,driver:D0,D0 (ENA),PWM 1000 Hz 8 bits (0-255)
+Sens moteur gauche IN1,26,D26,Sortie,driver:D1,D1 (IN1),Commande logique L298N
+Sens moteur gauche IN2,27,D27,Sortie,driver:D2,D2 (IN2),Commande logique L298N
+Vitesse moteur droit (PWM),14,D14,Sortie,driver:D3,D3 (ENB),PWM 1000 Hz 8 bits (0-255)
+Sens moteur droit IN3,32,D32,Sortie,driver:D4,D4 (IN3),Commande logique L298N
+Sens moteur droit IN4,33,D33,Sortie,driver:D5,D5 (IN4),Commande logique L298N
+Impulsion distance TRIG,17,TX2,Sortie,range:TRIG + driver:D6,D6 (TRIG),Impulsion 10 us toutes les 65 ms
+Retour distance ECHO,16,RX2,Entree,range:ECHO + driver:D7,D7 (ECHO),Adapter le niveau 5V vers 3.3V sur le reel
+Donnees I2C SDA,21,D21,Bidirectionnel,screen:SDA,-,OLED SSD1306 adresse 0x3C (400 kHz)
+Horloge I2C SCL,22,D22,Sortie,screen:SCL,-,OLED SSD1306 adresse 0x3C (400 kHz)
+Autorisation moteur,13,D13,Entree (INPUT_PULLUP),enable:2 (contact vers GND),-,Actif a l'etat bas (LOW)
+Liaison serie TX,1,TX0,Sortie,$serialMonitor:RX,-,115 200 bauds
+Liaison serie RX,3,RX0,Entree,$serialMonitor:TX,-,115 200 bauds
+Alimentation OLED,-,3V3,Alimentation,screen:VCC,-,Wokwi uniquement
+Alimentation HC-SR04,-,VIN,Alimentation,range:VCC,-,Wokwi uniquement - verifier sur le reel
+Masse commune,-,GND.1,Reference,screen/range/enable/driver GND,-,Masse commune obligatoire sur le reel
